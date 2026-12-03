@@ -2,7 +2,8 @@ import { config } from './config.js';
 import { botMode, setBotMode, MODES, NEXT, alertsOn } from './botmode.js';
 import { isAdminId, hasAdmins, bindAdmin, ownerSerious, setOwnerSerious, botOff, setBotOff, selfTalk, setSelfTalk, _resetOwner } from './owner.js';
 import { allChats, chat, save, dayKey, chatLink } from './store.js';
-import { blocked, historyText, joinKeyboard } from './joins.js';
+import { blocked, joinKeyboard } from './joins.js';
+import { readLog, historyPage, historyHtml } from './chatlog.js';
 import { app, say } from './respond.js';
 import { runInitiative, pickNeedleTarget, pickPokeTarget, dailyCap, engagement } from './life.js';
 import { sendDigest } from './commands.js';
@@ -245,9 +246,32 @@ export async function onAction(ctx) {
         console.log(`[admin] чат ${id} разрешён`);
         await ack('Разрешил: бот работает в этом чате');
         return await showCard(ctx, id);
-      case 'hs':
+      case 'hs': {
+        // история чата страницами: 0 — самое свежее; имена кликабельные
         await ack();
-        return await ctx.reply(historyText(st), { reply_markup: joinKeyboard(id, st) });
+        const page = arg != null ? Number(arg) : 0;
+        const h = historyPage(readLog(id, st), st.title || String(id), page);
+        const nav = [];
+        if (h.page < h.pages - 1) nav.push(btn('⬅️ Раньше', `a:hs:${id}:${h.page + 1}`));
+        if (h.page > 0) nav.push(btn('Позже ➡️', `a:hs:${id}:${h.page - 1}`));
+        const kb = { inline_keyboard: [...(nav.length ? [nav] : []), [btn('📄 Вся история файлом', `a:hx:${id}`)], [btn('⚙️ Карточка чата', `a:c:${id}`)]] };
+        const opts = { parse_mode: 'HTML', reply_markup: kb, link_preview_options: { is_disabled: true } };
+        const plain = h.html.replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&');
+        try {
+          if (arg != null) return await ctx.editMessageText(h.html, opts);
+          return await ctx.reply(h.html, opts);
+        } catch (e) {
+          if (/not modified/i.test(e.message)) return;
+          console.warn('[admin] история с разметкой не ушла:', e.message);
+          return arg != null ? await ctx.editMessageText(plain, { reply_markup: kb }) : await ctx.reply(plain, { reply_markup: kb });
+        }
+      }
+      case 'hx': {
+        await ack('Готовлю файл…');
+        const entries = readLog(id, st);
+        const name = `${(st.title || String(id)).replace(/[^\p{L}\p{N}]+/gu, '_').slice(0, 40)}_history.html`;
+        return await ctx.replyWithDocument({ source: Buffer.from(historyHtml(entries, st.title || String(id)), 'utf8'), filename: name }, { caption: `📄 «${st.title || id}»: ${entries.length} сообщений. Открой файл в браузере, имена кликабельные.` });
+      }
       case 'inv': {
         await ack();
         try {

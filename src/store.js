@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { config } from './config.js';
 import { emptyMemory } from './memory.js';
+import { appendLog } from './chatlog.js';
 
 const FILE = path.join(config.dataDir, 'state.json');
 const MAX_HISTORY = 1500;
@@ -54,6 +55,7 @@ export function load() {
       const chat = { ...fresh(), ...st };
       // v2 (по просьбе владельца): без рамок — тон «сам решает», пошлость 3; настройки людей (/неподкалывай, /забудь) не трогаем
       if ((chat.settings.v ?? 1) < 2) Object.assign(chat.settings, { v: 2, tone: 'free', crude: 3 });
+      Object.defineProperty(chat, '_id', { value: Number(id), enumerable: false });
       chats.set(Number(id), chat);
     }
     console.log(`[store] загружено чатов: ${chats.size}`);
@@ -64,7 +66,10 @@ export function load() {
 
 export function chat(id) {
   let st = chats.get(id);
-  if (!st) chats.set(id, (st = fresh()));
+  if (!st) {
+    chats.set(id, (st = fresh()));
+    Object.defineProperty(st, '_id', { value: id, enumerable: false });
+  }
   return st;
 }
 
@@ -113,6 +118,7 @@ export function touchUser(st, user, extra = {}) {
 
 export function remember(st, entry) {
   st.history.push(entry);
+  if (st._id != null) appendLog(st._id, st, entry); // полный журнал группы (не обрезается)
   if (st.history.length > MAX_HISTORY) st.history.splice(0, st.history.length - MAX_HISTORY);
   if (entry.uid && !entry.bot) {
     const u = (st.users[entry.uid] ||= {});

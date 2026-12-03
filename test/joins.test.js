@@ -7,7 +7,8 @@ import path from 'node:path';
 process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'joins-'));
 process.env.ADMIN_IDS = '777';
 
-const { onMyChatMember, blocked, historyText } = await import('../src/joins.js');
+const { onMyChatMember, blocked } = await import('../src/joins.js');
+const { readLog, historyPage, historyHtml } = await import('../src/chatlog.js');
 const { chat, remember } = await import('../src/store.js');
 const { app } = await import('../src/respond.js');
 
@@ -52,9 +53,22 @@ test('бота убрали: админ узнаёт', async () => {
   assert.match(sent[0].text, /Меня убрали из «Левая группа»/);
 });
 
-test('последние сообщения чата для админа', () => {
+test('полный журнал чата: не обрезается, имена кликабельные, страницы', () => {
   const st = chat(-1004);
   st.title = 'Тест';
-  remember(st, { id: 1, uid: 9, name: 'Оля', text: 'привет всем', ts: Date.UTC(2026, 11, 3, 10, 0) });
-  assert.match(historyText(st), /Оля: привет всем/);
+  remember(st, { id: 1, uid: 9, name: 'Оля', username: 'olya', text: 'привет <всем>', ts: Date.UTC(2026, 11, 3, 10, 0) });
+  remember(st, { id: 2, uid: 10, name: 'Петя', text: 'здарова', ts: Date.UTC(2026, 11, 3, 10, 1) });
+  for (let i = 0; i < 300; i++) remember(st, { id: 10 + i, uid: 11, name: 'Вася', text: `сообщение ${i} `.repeat(5), ts: Date.UTC(2026, 11, 3, 11, 0) + i * 1000 });
+  const log = readLog(-1004, st);
+  assert.equal(log.length, 302);
+  const last = historyPage(log, 'Тест', 0);
+  assert.ok(last.pages > 1);
+  assert.ok(last.html.length < 4096);
+  assert.match(last.html, /сообщение 299/);
+  const first = historyPage(log, 'Тест', last.pages - 1);
+  assert.match(first.html, /<a href="https:\/\/t\.me\/olya">Оля<\/a>: привет &lt;всем&gt;/);
+  assert.match(first.html, /<a href="tg:\/\/user\?id=10">Петя<\/a>/);
+  const html = historyHtml(log, 'Тест');
+  assert.match(html, /302 сообщений/);
+  assert.match(html, /@olya/);
 });

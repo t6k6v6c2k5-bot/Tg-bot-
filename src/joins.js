@@ -80,13 +80,3 @@ export async function onMyChatMember(ctx) {
   }
 }
 
-/** Последние сообщения людей в чате: для админа, который сам туда зайти не может */
-export function historyText(st, n = 20) {
-  const msgs = st.history.filter((m) => !m.bot).slice(-n);
-  if (!msgs.length) return `👀 «${st.title || ''}»: пока ни одного сообщения не видел.`;
-  const t = (ts) => new Intl.DateTimeFormat('ru-RU', { timeZone: config.outageTz, day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).format(ts);
-  const lines = msgs.map((m) => `${t(m.ts)} ${m.name}: ${String(m.text || '').replace(/\s+/g, ' ').slice(0, 200)}`);
-  let text = `👀 Последние ${msgs.length} сообщ. в «${st.title || ''}»:\n\n${lines.join('\n')}`;
-  if (text.length > 3900) text = text.slice(0, 3900) + '…';
-  return text;
-}
