@@ -18,6 +18,7 @@ async function tick() {
   const today = dayKey(now);
   for (const [chatId, st] of allChats()) {
     if (chatId > 0) continue; // только группы
+    if (st.approved === false) continue; // чат ждёт разрешения админа
     // бота выгнали: пока в чате не появится новое сообщение, туда не пишем
     if (st.kickedAt && (st.history.at(-1)?.ts ?? 0) < st.kickedAt) continue;
     try {

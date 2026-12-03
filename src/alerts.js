@@ -230,7 +230,7 @@ async function fetchPages(fetchFn, now = Date.now(), force = false) {
 }
 
 // ---------- рассылка ----------
-const subscribed = () => allChats().filter(([id, st]) => id < 0 && alertsOn(st) && !(st.kickedAt && (st.history.at(-1)?.ts ?? 0) < st.kickedAt));
+const subscribed = () => allChats().filter(([id, st]) => id < 0 && st.approved !== false && alertsOn(st) && !(st.kickedAt && (st.history.at(-1)?.ts ?? 0) < st.kickedAt));
 const label = () => config.alertAreaLabel;
 
 // Устаревшие сообщения убираем быстро: обычное «летит» живёт 20 минут, обновление «ℹ️» 10, срочное и ракеты 40.

@@ -22,4 +22,4 @@ process.once('SIGTERM', () => stop('SIGTERM'));
 startScheduler();
 startAlerts();
 // launch() в Telegraf 4 завершается только при остановке бота
-await bot.launch({ allowedUpdates: ['message', 'chat_member', 'callback_query'] }, () => console.log('[bot] запущен'));
+await bot.launch({ allowedUpdates: ['message', 'chat_member', 'my_chat_member', 'callback_query'] }, () => console.log('[bot] запущен'));

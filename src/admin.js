@@ -2,6 +2,7 @@ import { config } from './config.js';
 import { botMode, setBotMode, MODES, NEXT, alertsOn } from './botmode.js';
 import { isAdminId, hasAdmins, bindAdmin, ownerSerious, setOwnerSerious, botOff, setBotOff, selfTalk, setSelfTalk, _resetOwner } from './owner.js';
 import { allChats, chat, save, dayKey, chatLink } from './store.js';
+import { blocked, historyText, joinKeyboard } from './joins.js';
 import { app, say } from './respond.js';
 import { runInitiative, pickNeedleTarget, pickPokeTarget, dailyCap, engagement } from './life.js';
 import { sendDigest } from './commands.js';
@@ -77,6 +78,8 @@ export function chatInfo(id, st, now = Date.now()) {
 export function cardText(i, note = '') {
   return [
     `💬 ${i.title}`,
+    i.pending ? '⏳ Ждёт твоего разрешения: бот здесь молчит и ничего не делает' : '',
+    i.addedBy ? `Добавил: ${i.addedBy}` : '',
     `ID: ${i.id}${i.link ? `\n🔗 ${i.link}` : ''}`,
     `Участники: знаю ${i.known}${i.total ? ` из ~${i.total}` : ''}. Писали за сутки: ${i.msgs24} сообщ. Последнее: ${i.last ? ago(i.now - i.last) : 'нет'}.`,
     `Активность ${i.activity}/5 · тон: ${TONES[i.tone] || i.tone} · пошлость ${i.crude} · своя жизнь: ${i.life ? 'вкл' : 'выкл'}${i.mutedMin ? ` · 🤫 молчу ещё ${i.mutedMin} мин` : ''}`,
@@ -95,6 +98,8 @@ export function cardKeyboard(i) {
   const c = (cmd, arg) => `a:${cmd}:${i.id}${arg != null ? ':' + arg : ''}`;
   return {
     inline_keyboard: [
+      ...(i.pending ? [[btn('✅ Разрешить работать', c('apv'))]] : []),
+      [btn('👀 Что пишут', c('hs')), btn('🔗 Ссылка-приглашение', c('inv'))],
       ...(i.link ? [[{ text: '🔗 Открыть чат', url: i.link }]] : []),
       [btn('🔥 Оживить', c('rv')), btn('😈 Подколоть с тегом', c('nd'))],
       [btn('👋 Позвать молчуна', c('pk')), btn('📖 Байка', c('tl'))],
@@ -128,7 +133,7 @@ export function listMenu(now = Date.now()) {
   if (!g.length) return { text: '📋 Чатов пока нет: бот ещё не видел ни одной группы.', kb: { inline_keyboard: [[btn('⬅️ Назад', 'a:m')]] } };
   const rows = g.map(({ id, st, last }) => {
     const link = chatLink(id, st);
-    return [btn(`${(st.title || `Чат ${id}`).slice(0, 30)} · ${last ? ago(now - last) : '—'}`, `a:c:${id}`), ...(link ? [{ text: '🔗', url: link }] : [])];
+    return [btn(`${blocked(st) ? '⏳ ' : ''}${(st.title || `Чат ${id}`).slice(0, 30)} · ${last ? ago(now - last) : '—'}`, `a:c:${id}`), ...(link ? [{ text: '🔗', url: link }] : [])];
   });
   rows.push([btn('⬅️ Назад', 'a:m')]);
   return { text: `📋 Чаты, где есть бот (${groups().length}). Нажми, чтобы управлять:`, kb: { inline_keyboard: rows } };
@@ -234,6 +239,26 @@ export async function onAction(ctx) {
       case 'c':
         await ack();
         return await showCard(ctx, id);
+      case 'apv':
+        st.approved = true;
+        save();
+        console.log(`[admin] чат ${id} разрешён`);
+        await ack('Разрешил: бот работает в этом чате');
+        return await showCard(ctx, id);
+      case 'hs':
+        await ack();
+        return await ctx.reply(historyText(st), { reply_markup: joinKeyboard(id, st) });
+      case 'inv': {
+        await ack();
+        try {
+          const l = await app.telegram.createChatInviteLink(id, { name: 'для админа бота', member_limit: 1, expire_date: Math.floor(now / 1000) + 24 * 3600 });
+          return await ctx.reply(`🔗 Одноразовая ссылка в «${st.title || id}» (на 1 человека, сутки):
+${l.invite_link}`);
+        } catch (e) {
+          return await ctx.reply(`Не могу сделать ссылку в «${st.title || id}»: у бота нет прав админа с приглашением участников (${e.message.slice(0, 120)}).
+Что происходит в чате, смотри кнопкой «👀 Что пишут».`, { reply_markup: joinKeyboard(id, st) });
+        }
+      }
       case 'rv':
       case 'nd':
       case 'pk':

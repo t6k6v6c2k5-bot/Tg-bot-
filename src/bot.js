@@ -8,6 +8,7 @@ import { processMessage } from './pipeline.js';
 import { onAdminMessage, onAction } from './admin.js';
 import { botOff } from './owner.js';
 import { botMode } from './botmode.js';
+import { onMyChatMember, blocked } from './joins.js';
 
 export async function createBot() {
   const bot = new Telegraf(config.botToken);
@@ -25,6 +26,11 @@ export async function createBot() {
     const st = chat(ctx.chat.id);
     touchChat(st, ctx.chat);
     const text = msg.text;
+    if (blocked(st)) {
+      // чат ждёт разрешения админа: ничего не делаем, только пишем историю (админ смотрит её в «👀 Что пишут»)
+      remember(st, { id: msg.message_id, uid: msg.from.id, username: msg.from.username, name: msg.from.first_name || msg.from.username || 'аноним', text, ts: Date.now() });
+      return;
+    }
 
     // Команды (кириллические тоже: Telegram их не размечает, поэтому разбираем сами)
     if (botOff()) return; // выключен: молчим, команды тоже
@@ -56,9 +62,11 @@ export async function createBot() {
   bot.on('message', (ctx) => {
     // «Батя закрепил сообщение» после тревоги — служебное сообщение, убираем, чтобы не засорять чат
     if (ctx.message?.pinned_message && ctx.message.from?.id === app.id && chat(ctx.chat.id).settings?.alerts) return ctx.deleteMessage().catch(() => {});
+    if (blocked(chat(ctx.chat.id))) return; // чат ждёт разрешения
     return ingestNonText(ctx);
   });
   bot.on('chat_member', (ctx) => onChatMember(ctx));
+  bot.on('my_chat_member', (ctx) => onMyChatMember(ctx).catch((e) => console.error('[joins]', e.message)));
 
   bot.catch((e) => console.error('[bot]', e));
   return bot;

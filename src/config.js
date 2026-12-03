@@ -69,6 +69,9 @@ export const config = {
   quietTo: num('QUIET_TO', 8),
   // Админка: числовые Telegram-ID через запятую (надёжнее всего). Если не заданы, админом становится тот,
   // кто первым напишет боту в личку /admin с ником ADMIN_USERNAME; его ID запоминается и дальше решает только он.
+  // кто может добавлять бота в группы: approve — в новом чате молчит, пока админ не разрешит (по умолчанию);
+  // owner — сразу выходит, если добавил не админ; open — работает сразу, админу только уведомление
+  joinPolicy: ['approve', 'owner', 'open'].includes(env.JOIN_POLICY) ? env.JOIN_POLICY : 'approve',
   adminIds: (env.ADMIN_IDS || '').split(/[\s,;]+/).filter(Boolean).map(Number).filter(Number.isFinite),
   adminUsername: (env.ADMIN_USERNAME ?? 'vladik4638').replace(/^@/, '').toLowerCase(),
   aliases: (env.BOT_ALIASES || 'бот')

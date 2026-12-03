@@ -27,6 +27,8 @@ function persist() {
 }
 
 export const isAdminId = (id) => Boolean(id) && (config.adminIds.includes(id) || load().ids.has(id));
+/** Все Telegram-ID админов (из переменной и привязанные) */
+export const adminIdList = () => [...new Set([...config.adminIds, ...load().ids])];
 export const hasAdmins = () => config.adminIds.length > 0 || load().ids.size > 0;
 
 export function bindAdmin(id) {

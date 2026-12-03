@@ -407,7 +407,7 @@ async function dropSummary(chatId, st, o) {
  */
 export async function outageTick(now = Date.now(), fetchFn = fetch) {
   if (botOff() || !app.telegram) return;
-  const chats = allChats().filter(([id, st]) => id < 0 && st.outage && botMode(st) !== 'nolight' && !(st.kickedAt && (st.history.at(-1)?.ts ?? 0) < st.kickedAt));
+  const chats = allChats().filter(([id, st]) => id < 0 && st.approved !== false && st.outage && botMode(st) !== 'nolight' && !(st.kickedAt && (st.history.at(-1)?.ts ?? 0) < st.kickedAt));
   if (!chats.length || now - lastPoll < POLL_MS) return;
   lastPoll = now;
   const data = await loadData(fetchFn, now);
